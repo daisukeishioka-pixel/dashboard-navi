@@ -1,0 +1,1141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ダッシュボード プロンプトナビ｜Claude Code実践講座</title>
+<!--
+  参加者用プロンプト生成ナビ（1ファイルHTML・完全クライアントサイド）。
+  ・入力内容はブラウザの localStorage にのみ保存。サーバー送信なし。
+  ・プロンプト番号（①〜⑧＋🆘エラー共通）と STEP1〜8 はスライド／プロンプト集と同一。
+  ・貼り先は claude.ai ではなく Claude Code Desktop（この講座はProプラン以上・ローカル開発）。
+  ・デザイン：Dashboard スライド.html と同じトンマナ（Ivory×Clay・明朝見出し・エディトリアル）。
+  ・XSS対策：動的HTMLへ入るユーザー入力は全て esc()（& < > " ' の5文字エスケープ）を通す。
+    外部データは扱わない（入力者＝閲覧者本人のローカル入力のみ）。
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cream:#faf9f5; --ivory:#f4f3ee; --panel:#fbfaf7;
+    --ink:#1a1915; --ink2:#26241f; --muted:#6e6a61; --muted2:#8b8479;
+    --clay:#c15f3c; --clay-deep:#a34e30; --tan:#d4a27f; --sand:#e9e4d8; --line:#ded9cb; --line-soft:#e7e2d6;
+    --ok:#5f7355; --ok-tint:#e7ebe0;
+    --serif:"Shippori Mincho","Yu Mincho","YuMincho",Georgia,serif;
+    --gothic:"Zen Kaku Gothic New","Yu Gothic","Hiragino Sans","Noto Sans JP",sans-serif;
+    --mono:"IBM Plex Mono","SFMono-Regular",Menlo,monospace;
+    --shadow:0 10px 30px rgba(26,25,21,.06);
+    --radius:18px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0; min-height:100vh; background:var(--cream); font-family:var(--gothic); color:var(--ink); line-height:1.75;}
+  :focus-visible{outline:2.5px solid var(--clay); outline-offset:2px; border-radius:4px;}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation:none!important; transition:none!important;}
+    html{scroll-behavior:auto;}
+  }
+
+  /* ---------- Header ---------- */
+  header.top{position:sticky; top:0; z-index:40; background:rgba(250,249,245,.94); backdrop-filter:blur(8px); border-bottom:1px solid var(--line-soft);}
+  .top-inner{max-width:940px; margin:0 auto; padding:12px 22px 8px; display:flex; align-items:center; gap:12px;}
+  .ring{width:16px; height:16px; border-radius:50%; border:1.5px solid var(--clay); display:grid; place-items:center; flex:none;}
+  .ring::after{content:""; width:5px; height:5px; border-radius:50%; background:var(--clay);}
+  .brand{font-family:var(--serif); font-weight:700; font-size:15px; letter-spacing:.02em; white-space:nowrap;}
+  .brand small{font-family:var(--mono); font-weight:400; font-size:11px; color:var(--muted2); margin-left:8px; letter-spacing:.04em;}
+  .top-spacer{flex:1;}
+  .privacy-chip{font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:4px 12px; white-space:nowrap; background:var(--panel);}
+
+  nav.steps{max-width:940px; margin:0 auto; padding:6px 22px 12px; display:flex; gap:7px; overflow-x:auto; scrollbar-width:none;}
+  nav.steps::-webkit-scrollbar{display:none;}
+  .stepchip{
+    flex:none; display:inline-flex; align-items:center; gap:8px;
+    font-family:var(--gothic); font-weight:700; font-size:12.5px;
+    background:var(--panel); border:1px solid var(--line); border-radius:999px;
+    padding:7px 15px; color:var(--muted); cursor:pointer; transition:all .15s ease;
+  }
+  .stepchip .n{font-family:var(--serif); font-weight:700; font-size:12.5px; color:var(--tan);}
+  .stepchip:hover{border-color:var(--clay); color:var(--ink);}
+  .stepchip.active{background:var(--ink); border-color:var(--ink); color:var(--cream);}
+  .stepchip.active .n{color:var(--tan);}
+  .stepchip.done{background:var(--sand); border-color:var(--line); color:var(--ink2);}
+  .stepchip.done .n{color:var(--clay);}
+
+  /* ---------- Layout ---------- */
+  main{max-width:940px; margin:0 auto; padding:34px 22px 130px;}
+  .eyebrow{font-family:var(--gothic); font-weight:700; font-size:12.5px; letter-spacing:.19em; text-transform:uppercase; color:var(--clay); display:flex; align-items:center; gap:12px;}
+  .eyebrow::before{content:""; width:22px; height:1.5px; background:var(--clay); display:inline-block;}
+  h1{font-family:var(--serif); font-weight:700; font-size:31px; line-height:1.4; letter-spacing:.01em; margin:14px 0 0;}
+  h2{font-family:var(--serif); font-weight:700; font-size:20px; margin:0 0 6px;}
+  h3{font-family:var(--serif); font-weight:700; font-size:17px; margin:0 0 6px;}
+  .sub{font-size:14.5px; color:var(--muted); line-height:1.8; margin-top:10px;}
+  .time-note{font-family:var(--mono); font-size:12px; color:var(--muted2); letter-spacing:.06em; margin-left:14px;}
+  .card{background:var(--ivory); border:1px solid var(--line-soft); border-radius:var(--radius); box-shadow:var(--shadow); padding:24px 26px; margin-top:20px;}
+  .card.plain{background:var(--panel);}
+  .card.dark{background:var(--ink); border-color:var(--ink); color:#e8e2d5;}
+
+  .rows{display:flex; flex-direction:column;}
+  .row{display:flex; align-items:baseline; gap:14px; padding:11px 2px; border-bottom:1px solid var(--line-soft);}
+  .row:last-child{border-bottom:none;}
+  .row .n{font-family:var(--serif); color:var(--clay); font-weight:700; font-size:17px; width:26px; flex:none;}
+  .row .d{color:var(--ink2); font-size:14px; line-height:1.65;}
+  .row .d .mono{font-size:13px;}
+
+  .note{background:var(--ivory); border:1px solid var(--line-soft); border-radius:12px; padding:13px 18px; color:var(--muted); font-size:13px; display:flex; align-items:baseline; gap:12px; line-height:1.6; margin-top:16px;}
+  .note .k{font-family:var(--serif); color:var(--clay); font-weight:700; flex:none; font-size:13.5px;}
+  .note.dark{background:var(--ink); border-color:var(--ink); color:#e8e2d5;}
+  .note.dark .k{color:var(--tan);}
+
+  .keyword{color:var(--clay); font-family:var(--serif); font-weight:700;}
+  .mono{font-family:var(--mono);}
+
+  /* ---------- Prompt box (.code style) ---------- */
+  .pbox{background:var(--panel); border:1px solid var(--line-soft); border-left:3px solid var(--clay); border-radius:12px; box-shadow:var(--shadow); margin-top:20px; overflow:hidden;}
+  .pbox-head{display:flex; align-items:center; gap:12px; padding:13px 20px; border-bottom:1px solid var(--line-soft);}
+  .pbox-head .lab{font-family:var(--gothic); font-weight:700; font-size:11.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--clay);}
+  .pbox-head .badge{margin-left:auto; font-family:var(--serif); font-weight:700; font-size:13.5px; color:var(--cream); background:var(--clay); border-radius:999px; padding:3px 15px; flex:none;}
+  .pbox pre{margin:0; padding:18px 22px; font-family:var(--mono); font-size:12.5px; line-height:1.8; color:var(--ink2); white-space:pre-wrap; word-break:break-word; max-height:400px; overflow-y:auto;}
+  .pbox pre mark{background:var(--sand); color:var(--clay-deep); border-radius:3px; padding:0 3px;}
+  .pbox-foot{display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:13px 20px; border-top:1px solid var(--line-soft); background:var(--ivory);}
+  .hl-note{font-size:11.5px; color:var(--muted2);}
+  .hl-note mark{background:var(--sand); color:var(--clay-deep); border-radius:3px; padding:0 4px;}
+
+  /* small command block */
+  .cmd{background:var(--ink); border-radius:10px; padding:12px 16px; margin-top:12px; display:flex; align-items:center; gap:14px;}
+  .cmd pre{margin:0; font-family:var(--mono); font-size:13px; color:#efe9dc; flex:1; white-space:pre-wrap;}
+  .cmd button{flex:none;}
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:9px;
+    font-family:var(--serif); font-weight:700; font-size:14.5px; color:var(--cream);
+    background:var(--clay); border:1.5px solid var(--clay); border-radius:999px; padding:11px 24px;
+    cursor:pointer; transition:background .15s ease, transform .1s ease;
+  }
+  .btn:hover{background:var(--clay-deep); border-color:var(--clay-deep);}
+  .btn:active{transform:translateY(1px);}
+  .btn.big{font-size:16px; padding:13px 32px;}
+  .btn.ghost{background:transparent; color:var(--clay-deep); border-color:var(--clay);}
+  .btn.ghost:hover{background:var(--sand); color:var(--clay-deep);}
+  .btn.dark{background:var(--ink); border-color:var(--ink);}
+  .btn.dark:hover{background:var(--ink2);}
+  .btn.copied{background:var(--ok); border-color:var(--ok);}
+  .btn.mini{font-size:12.5px; padding:7px 16px;}
+  .navbtns{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:36px;}
+
+  /* ---------- Forms ---------- */
+  .field{margin-top:16px;}
+  .field label{display:block; font-family:var(--gothic); font-weight:700; font-size:13px; margin-bottom:6px; color:var(--ink2);}
+  .field label .opt{font-weight:500; color:var(--muted2); font-size:11px; margin-left:6px;}
+  .field input[type="text"], .field textarea{
+    width:100%; font-family:var(--gothic); font-size:14px; color:var(--ink);
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+    padding:11px 14px; line-height:1.6; transition:border-color .15s ease;
+  }
+  .field textarea{resize:vertical; min-height:60px;}
+  .field input:focus, .field textarea:focus{border-color:var(--clay); outline:none;}
+  .field .hint{font-size:11.5px; color:var(--muted2); margin-top:4px;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:0 20px;}
+
+  /* ---------- Checklist ---------- */
+  .checkcard{background:var(--ivory); border:1px solid var(--line-soft); border-radius:var(--radius); padding:20px 26px; margin-top:20px;}
+  .checkcard h3{color:var(--clay-deep); display:flex; align-items:center; gap:10px;}
+  .checkitem{display:flex; align-items:flex-start; gap:11px; padding:8px 0; font-size:13.5px; cursor:pointer; border-bottom:1px solid var(--line-soft);}
+  .checkitem:last-child{border-bottom:none;}
+  .checkitem input{flex:none; width:17px; height:17px; margin-top:3px; accent-color:var(--clay); cursor:pointer;}
+  .checkitem input:checked ~ span{color:var(--muted2); text-decoration:line-through; text-decoration-color:rgba(193,95,60,.4);}
+
+  /* pills */
+  .pillrow{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
+  .pill{position:relative;}
+  .pill input{position:absolute; opacity:0; inset:0; cursor:pointer;}
+  .pill span{display:inline-flex; align-items:center; font-family:var(--gothic); font-weight:700; font-size:12.5px; color:var(--ink2);
+    background:var(--panel); border:1px solid var(--line); border-radius:999px; padding:8px 16px; cursor:pointer; transition:all .12s ease; user-select:none;}
+  .pill input:checked + span{background:var(--ink); border-color:var(--ink); color:var(--cream);}
+  .pill input:focus-visible + span{outline:2.5px solid var(--clay); outline-offset:2px;}
+
+  table.rule{width:100%; border-collapse:collapse; margin-top:12px; font-size:13px;}
+  table.rule th, table.rule td{border:1px solid var(--line); padding:10px 14px; text-align:left; vertical-align:top;}
+  table.rule th{background:var(--panel); font-family:var(--serif); font-weight:700; white-space:nowrap; width:110px;}
+
+  /* SOS fab & drawer */
+  .sos-fab{position:fixed; right:20px; bottom:20px; z-index:60; font-family:var(--serif); font-weight:700; font-size:14px; color:var(--cream);
+    background:var(--ink); border:1.5px solid var(--ink); border-radius:999px; padding:13px 22px; cursor:pointer; box-shadow:0 12px 30px rgba(26,25,21,.25); display:inline-flex; align-items:center; gap:9px;}
+  .sos-fab:hover{background:var(--ink2);}
+  .sos-fab .dot{width:8px; height:8px; border-radius:50%; background:var(--clay); display:inline-block;}
+  .overlay{position:fixed; inset:0; background:rgba(26,25,21,.45); z-index:70; opacity:0; pointer-events:none; transition:opacity .2s ease;}
+  .overlay.open{opacity:1; pointer-events:auto;}
+  .drawer{position:fixed; top:0; right:0; bottom:0; width:min(580px,100%); z-index:80; background:var(--cream); border-left:1px solid var(--line);
+    box-shadow:-20px 0 60px rgba(26,25,21,.18); transform:translateX(105%); transition:transform .25s ease; display:flex; flex-direction:column;}
+  .drawer.open{transform:translateX(0);}
+  .drawer-head{display:flex; align-items:center; gap:12px; padding:20px 24px; border-bottom:1px solid var(--line-soft); background:var(--panel);}
+  .drawer-head h2{font-size:18px; margin:0;}
+  .drawer-close{margin-left:auto; background:var(--ivory); border:1px solid var(--line); border-radius:999px; width:34px; height:34px; font-size:15px; cursor:pointer; color:var(--muted);}
+  .drawer-body{overflow-y:auto; padding:20px 24px 44px; flex:1;}
+  .acc{border:1px solid var(--line); border-radius:14px; background:var(--panel); margin-top:12px; overflow:hidden;}
+  .acc > button.acc-head{width:100%; display:flex; align-items:center; gap:12px; text-align:left; font-family:var(--gothic); font-weight:700; font-size:14px; color:var(--ink);
+    background:transparent; border:none; padding:15px 18px; cursor:pointer;}
+  .acc-head .num{flex:none; font-family:var(--serif); font-weight:700; font-size:12.5px; background:var(--clay); color:var(--cream); border-radius:999px; padding:2px 12px;}
+  .acc-head .num.gray{background:var(--muted);}
+  .acc-head .arrow{margin-left:auto; color:var(--muted2); transition:transform .15s ease;}
+  .acc.open .acc-head .arrow{transform:rotate(180deg);}
+  .acc-body{display:none; padding:0 18px 18px;}
+  .acc.open .acc-body{display:block;}
+  .acc .pbox{margin-top:12px;}
+
+  #toast{position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(80px);
+    background:var(--ink); color:var(--cream); font-family:var(--serif); font-weight:700; font-size:13.5px;
+    border-radius:999px; padding:12px 26px; z-index:100; transition:transform .25s ease; pointer-events:none; box-shadow:0 12px 30px rgba(26,25,21,.3);}
+  #toast.show{transform:translateX(-50%) translateY(0);}
+
+  footer.bottom{max-width:940px; margin:0 auto; padding:0 22px 44px; font-family:var(--mono); font-size:11px; color:var(--muted2); text-align:center; letter-spacing:.03em;}
+
+  @media (max-width:680px){
+    main{padding:24px 16px 130px;}
+    h1{font-size:24px;}
+    .grid2{grid-template-columns:1fr;}
+    .pbox pre{font-size:11.5px; max-height:330px;}
+    .navbtns{flex-direction:column-reverse; align-items:stretch;}
+    .navbtns .btn{width:100%;}
+    .privacy-chip{display:none;}
+    .brand small{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-inner">
+    <span class="ring"></span>
+    <span class="brand">ダッシュボード プロンプトナビ<small>Claude Code Workshop · 120min</small></span>
+    <div class="top-spacer"></div>
+    <span class="privacy-chip">入力はこのブラウザ内にだけ保存</span>
+  </div>
+  <nav class="steps" id="stepnav" aria-label="ステップ"></nav>
+</header>
+
+<main id="app" aria-live="polite"></main>
+
+<button class="sos-fab" id="sosFab" aria-haspopup="dialog"><span class="dot"></span>困ったとき</button>
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-label="困ったとき" aria-modal="true">
+  <div class="drawer-head">
+    <span class="ring"></span>
+    <h2>困ったとき</h2>
+    <button class="drawer-close" id="drawerClose" aria-label="閉じる">✕</button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<div id="toast" role="status">コピーしました</div>
+
+<footer class="bottom">
+  input stays in your browser (localStorage) — no server, no tracking ／ Claude Codeで作る データ分析ダッシュボード実践講座
+</footer>
+
+<script>
+"use strict";
+
+/* =========================================================
+   State
+========================================================= */
+const LS_KEY = "dbNavi_v1";
+const defaultState = () => ({
+  step: "start",
+  visited: {},
+  checks: {},
+  warm: { n1:"", n2:"", n3:"", why:"" },
+  s5: { kpiSales:"", kpiOrders:"", kpiAvg:"", kpiSat:"", ownWords:"" },
+  s6: { insight:"" },
+  s7: { fixed:"" },
+  goal: { share1:"", share2:"", share3:"", listen:"", challenge:[], myCols:"", kpi1:"", kpi2:"", kpi3:"", nextStep:"" },
+  sos: { errText:"", errCause:"", errFix:"" }
+});
+let S = defaultState();
+try {
+  const raw = localStorage.getItem(LS_KEY);
+  if (raw){
+    const saved = JSON.parse(raw);
+    const d = defaultState();
+    S = Object.assign(d, saved, {
+      warm: Object.assign(d.warm, saved.warm || {}),
+      s5: Object.assign(d.s5, saved.s5 || {}),
+      s6: Object.assign(d.s6, saved.s6 || {}),
+      s7: Object.assign(d.s7, saved.s7 || {}),
+      goal: Object.assign(d.goal, saved.goal || {}),
+      sos: Object.assign(d.sos, saved.sos || {})
+    });
+  }
+} catch(e){ /* localStorage不可でも動く */ }
+
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
+
+/* XSS対策：動的HTMLに入る値はすべてこの5文字エスケープを通す */
+function esc(s){
+  return String(s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+/* =========================================================
+   Steps meta（目安はスライドと統一・合計48分）
+========================================================= */
+const STEPS = [
+  { key:"start", n:"", label:"はじめに" },
+  { key:"s1", n:"01", label:"準備と計画", min:7 },
+  { key:"s2", n:"02", label:"土台", min:7 },
+  { key:"s3", n:"03", label:"データ作成", min:5 },
+  { key:"s4", n:"04", label:"読み込み", min:6 },
+  { key:"s5", n:"05", label:"分析", min:6 },
+  { key:"s6", n:"06", label:"画面・グラフ", min:7 },
+  { key:"s7", n:"07", label:"改善・確認", min:6 },
+  { key:"s8", n:"08", label:"README", min:4 },
+  { key:"goal", n:"", label:"シェア会へ" }
+];
+const stepIndex = k => STEPS.findIndex(s => s.key === k);
+
+/* =========================================================
+   Prompt builders — セグメント配列（{t}=固定文 / {t,v:true}=あなたの入力）
+========================================================= */
+const T = t => ({t});
+const V = t => ({t, v:true});
+const P = {};
+
+P.p1 = () => [ T(`あなたは、初心者向けワークショップで一緒にダッシュボードを作る開発パートナーです。
+
+目的：
+データを取得し、分析し、画面に表示する簡単なWebダッシュボードを作ります。
+
+前提：
+- このフォルダ内で作業してください
+- 本番データ、個人情報、APIキーは使いません
+- 架空CSVデータを使います
+- 初心者にも理解しやすい構成にしてください
+- ファイル数を増やしすぎないでください
+- いきなり実装せず、まず計画を出してください
+
+作りたいもの：
+- React + TypeScript + Vite の小さなダッシュボード
+- CSVデータを読み込む
+- 売上合計、注文数合計、平均単価、平均満足度を計算する
+- KPIカードを表示する
+- 売上推移グラフを表示する
+- カテゴリ別売上グラフを表示する
+- データテーブルを表示する
+- カテゴリでフィルターできる
+- ローディング、エラー、空データ表示を入れる
+
+出力してほしいこと：
+1. 作るファイル構成
+2. 使用するライブラリ
+3. 実装ステップ
+4. 実行確認方法
+5. 時間が足りない場合の最低完成ライン
+
+まだファイルは変更しないでください。`) ];
+
+P.p2 = () => [ T(`計画で進めてください。
+
+まず、React + TypeScript + Vite のプロジェクトを作成してください。
+必要に応じて、グラフ表示とCSV読み込みに使うライブラリを追加してください。
+
+条件：
+- 初心者が読みやすい構成にする
+- ファイル数を増やしすぎない
+- 主要な処理には短いコメントを入れる
+- 作業後に、どのファイルを作ったか説明する
+- 可能であればビルドまたは起動確認まで行う
+- エラーが出た場合は、原因と対応を説明してから修正する
+
+進めてください。`) ];
+
+P.p3 = () => [ T(`次に、架空CSVデータを作成してください。
+
+作成するファイル：
+public/data/sample-sales.csv
+
+列：
+- date
+- channel
+- category
+- orders
+- revenue
+- region
+- satisfaction
+
+データ条件：
+- 30行程度の架空データ
+- ウェルネス、トレーニング、コンディショニング、グループレッスンなどのカテゴリを含める
+- 個人情報は含めない
+- 数値は現実的な範囲にする
+- 日付は連続または自然な範囲にする
+
+作成後、データの意味を初心者向けに説明してください。`) ];
+
+P.p4 = () => [ T(`次に、CSVデータを読み込む処理を実装してください。
+
+条件：
+- public/data/sample-sales.csv を読み込む
+- CSVをパースする
+- TypeScriptの型定義を作る
+- 読み込み中、エラー、空データの状態を扱う
+- 数値項目は数値として扱う
+- 日付はグラフ表示しやすい形にする
+- データ読み込み処理は画面表示とできるだけ分ける
+
+実装後、初心者向けに以下を説明してください。
+1. CSVをどこから読み込んでいるか
+2. CSVをどこで配列データに変換しているか
+3. エラー時にどう処理しているか
+4. 型定義が何のためにあるか`) ];
+
+P.p5 = () => [ T(`次に、読み込んだデータを分析する処理を作ってください。
+
+分析したい指標：
+- 売上合計
+- 注文数合計
+- 平均単価
+- 平均満足度
+- 日別売上推移
+- カテゴリ別売上
+- チャネル別注文数
+
+条件：
+- 分析処理は画面表示と分ける
+- 空データでも壊れない
+- revenueやordersが不正な値でもできるだけ安全に扱う
+- 数値は見やすくフォーマットする
+- 主要な計算関数には短いコメントを入れる
+
+実装後、以下を説明してください。
+1. どのデータから何を計算しているか
+2. KPIカードに渡す値
+3. グラフに渡す値
+4. 今後追加できる分析指標`) ];
+
+P.p6 = () => [ T(`次に、ダッシュボード画面を作ってください。
+
+画面に入れるもの：
+- タイトル
+- データ更新日
+- KPIカード
+  - 売上合計
+  - 注文数合計
+  - 平均単価
+  - 平均満足度
+- 売上推移グラフ
+- カテゴリ別売上グラフ
+- カテゴリフィルター
+- データテーブル
+- ローディング表示
+- エラー表示
+- 空データ表示
+
+デザイン条件：
+- 初心者にも見やすい
+- ダッシュボードとして数字が見やすい
+- 色を使いすぎない
+- 余白をきれいに使う
+- スマホでも大きく崩れない
+- 何を見ればよいか直感的にわかる
+- 過度な装飾やAIっぽい見た目は避ける
+
+実装後、起動確認を行い、確認できた内容を報告してください。`) ];
+
+P.p7 = () => [ T(`ここまでの実装を確認し、改善してください。
+
+確認してほしいこと：
+- TypeScriptの型エラーがないか
+- ビルドが通るか
+- 画面が表示できるか
+- CSV読み込みが成功しているか
+- KPIの計算が明らかにおかしくないか
+- グラフが表示されているか
+- フィルターが動くか
+- 空データやエラー時に画面が壊れないか
+
+改善条件：
+- 大きな作り直しはしない
+- 初心者が読みにくいコードを少し整理する
+- 必要なコメントを追加する
+- 不要なコードを削除する
+
+最後に、確認結果と残っている改善余地を説明してください。`) ];
+
+P.p8 = () => [ T(`最後に、このプロジェクトをワークショップ参加者が持ち帰れる状態にしてください。
+
+README.mdを作成してください。
+
+READMEに入れてほしい内容：
+1. このアプリでできること
+2. 使用技術
+3. 起動方法
+4. データの場所
+5. データ取得の流れ
+6. 分析している指標
+7. 画面の見方
+8. 次の改造アイデア
+9. 注意点
+   - 本番データを使う前に確認が必要
+   - 個人情報やAPIキーを直接入れない
+   - AIが作ったコードは人間が確認する
+
+README作成後、以下の形式で最終報告してください。
+
+- 作成したもの
+- 主要ファイル
+- 実行コマンド
+- 確認できたこと
+- 残っている改善余地`) ];
+
+P.perr = () => {
+  const err = S.sos.errText.trim();
+  return [
+    T(`エラーが出ています。
+すぐに修正コードを書く前に、まず原因を切り分けてください。
+
+エラー内容：
+`),
+    err ? V(err) : T("[ここにエラーを貼る]"),
+    T(`
+
+やってほしいこと：
+1. 原因候補を3つ出す
+2. 確認すべきファイルを示す
+3. 実行すべき確認コマンドを出す
+4. 最小修正案を出す
+5. 修正後の確認方法を出す
+
+条件：
+- 初心者にもわかるように説明する
+- いきなり大きく作り直さない
+- まず最小修正で直す`)
+  ];
+};
+
+P.pcsv = () => [ T(`CSVが読み込めていないようです。
+CSVのパスと読み込み処理を確認して、原因を説明してから直してください。`) ];
+P.pgraph = () => [ T(`グラフが表示されません。
+グラフに渡しているデータをConsoleで確認して、原因を説明してから直してください。`) ];
+P.pgo = () => [ T(`進めてください。`) ];
+
+function segsHtml(segs){ return segs.map(s => s.v ? `<mark>${esc(s.t)}</mark>` : esc(s.t)).join(""); }
+function segsText(segs){ return segs.map(s => s.t).join(""); }
+
+/* =========================================================
+   共通部品（テンプレは開発者定義。ユーザー値は必ず esc() 経由）
+========================================================= */
+function pbox(builderKey, badge, opts = {}){
+  const segs = P[builderKey]();
+  const hasVar = segs.some(s => s.v);
+  return `
+  <div class="pbox">
+    <div class="pbox-head">
+      <span class="lab">${opts.lab || "Prompt"}</span>
+      <span class="badge">${badge}</span>
+    </div>
+    <pre data-pre="${builderKey}">${segsHtml(segs)}</pre>
+    <div class="pbox-foot">
+      <button class="btn" data-copy="${builderKey}">${badge} をまるごとコピー</button>
+      <span class="hl-note" data-note="${builderKey}">${hasVar ? "<mark>色つき</mark> ＝ あなたの入力が入った部分" : "このままコピーでOK（差し替え不要）"}</span>
+    </div>
+  </div>`;
+}
+
+function pasteGuide(text){
+  return `<div class="note"><span class="k">貼り先</span><span>${text || "<b>Claude Code</b>のチャット欄に貼って送信 → 作業が終わるまで見守りましょう。途中の確認には「進めてください」でOK。"}</span></div>`;
+}
+
+function checklist(stepKey, title, items){
+  const saved = S.checks[stepKey] || {};
+  return `
+  <div class="checkcard">
+    <h3>${title}</h3>
+    ${items.map((it,i)=>`
+      <label class="checkitem">
+        <input type="checkbox" data-checkgroup="${stepKey}" data-checki="${i}" ${saved[i]?"checked":""}>
+        <span>${it}</span>
+      </label>`).join("")}
+  </div>`;
+}
+
+function navBtns(prevKey, nextKey, nextLabel){
+  return `
+  <div class="navbtns">
+    ${prevKey ? `<button class="btn ghost" data-go="${prevKey}">← 前へ</button>` : `<span></span>`}
+    ${nextKey ? `<button class="btn big" data-go="${nextKey}">${nextLabel || "次へ進む →"}</button>` : ""}
+  </div>`;
+}
+
+function header(stepKey, title, sub){
+  const st = STEPS[stepIndex(stepKey)];
+  return `
+  <div style="display:flex; align-items:baseline;">
+    <div class="eyebrow">${st.n ? `Work — Step ${Number(st.n)} / 8` : "Welcome"}</div>
+    ${st.min ? `<span class="time-note">目安 ${st.min}分</span>` : ""}
+  </div>
+  <h1>${title}</h1>
+  ${sub ? `<p class="sub">${sub}</p>` : ""}`;
+}
+
+function field(bind, label, placeholder, opts = {}){
+  const val = bind.split(".").reduce((o,k)=>o[k], S);
+  const tag = opts.input
+    ? `<input type="text" data-bind="${bind}" value="${esc(val)}" placeholder="${esc(placeholder||"")}">`
+    : `<textarea data-bind="${bind}" rows="${opts.rows||2}" placeholder="${esc(placeholder||"")}">${esc(val)}</textarea>`;
+  return `
+  <div class="field">
+    <label>${label}${opts.optional?`<span class="opt">任意</span>`:""}</label>
+    ${tag}
+    ${opts.hint?`<div class="hint">${opts.hint}</div>`:""}
+  </div>`;
+}
+
+function cmdBlock(id, text){
+  return `
+  <div class="cmd">
+    <pre id="${id}">${esc(text)}</pre>
+    <button class="btn mini" data-copytext="${id}">コピー</button>
+  </div>`;
+}
+
+/* =========================================================
+   画面
+========================================================= */
+const SCREENS = {};
+
+SCREENS.start = () => `
+  <div class="eyebrow">Claude Code Workshop</div>
+  <h1>ダッシュボード<br>プロンプトナビ</h1>
+  <p class="sub">プロンプトをコピーする → <b>Claude Code</b>に貼って送信 → 結果を確認して次へ。<br>この繰り返しで、データを「判断できる画面」に変えるダッシュボードを自作します。</p>
+
+  <div class="card">
+    <h2>今日の流れ — 8ステップ・合計の目安 48分</h2>
+    <div class="rows" style="margin-top:6px;">
+      ${STEPS.filter(s=>s.min).map(s=>`
+        <div class="row"><span class="n">${s.n}</span><span class="d" style="flex:1;"><b>${s.label}</b></span><span class="time-note" style="margin-left:0;">${s.min}分</span></div>`).join("")}
+    </div>
+  </div>
+
+  ${checklist("prep","はじめる前の準備チェック",[
+    "ノートPCと電源がある",
+    "Claudeアカウントにログインできる（この講座は<b>Proプラン以上</b>が対象）",
+    "<b>Claude Code Desktop</b>をインストールして、起動できる",
+    "Node.js / npm が入っている——下のコマンドで確認（バージョン番号が出ればOK）"
+  ])}
+  ${cmdBlock("cmdNode","node --version\nnpm --version")}
+  <div class="note"><span class="k">無い人も大丈夫</span><span>Node.jsが入っていなくても参加OK。当日は挙手→ ①講師デモを見る ②隣とペアで進める ③完成イメージを触る ④後日自宅で再実行、のどれかで進めます。</span></div>
+
+  <div class="card plain">
+    <h2>今日の安全ルール</h2>
+    <table class="rule">
+      <tr><th>✕ 使わない</th><td>本番データ／顧客情報／個人情報、APIキー／パスワード、データベース／.env／認証情報</td></tr>
+      <tr><th>◯ 使う</th><td>架空CSVデータ、新しく作ったローカルの練習用フォルダ</td></tr>
+    </table>
+    <div class="note" style="margin-top:12px;"><span class="k">注意</span><span>Claude Codeは<b>ファイルを変更できる</b>ツールです。何を変えるかを確認しながら進めましょう。</span></div>
+  </div>
+
+  <div class="card">
+    <h2>ウォーミングアップ — 見える化したい数字は？</h2>
+    <p class="sub" style="margin-top:4px;">自分の仕事で、毎週・毎月見えたら便利な数字を3つ（例：売上・予約数・問い合わせ数・リピート率・満足度・作業時間）。最後の「持ち帰り」でもう一度使います。</p>
+    <div class="grid2">
+      ${field("warm.n1","見たい数字 1","例：月ごとの売上",{input:true})}
+      ${field("warm.n2","見たい数字 2","例：新規予約数",{input:true})}
+    </div>
+    <div class="grid2">
+      ${field("warm.n3","見たい数字 3","例：リピート率",{input:true})}
+      ${field("warm.why","なぜ見たい？（ひと言）","例：感覚ではなく数字で判断したい",{input:true,optional:true})}
+    </div>
+  </div>
+
+  <div class="note"><span class="k">プライバシー</span><span>このツールへの入力は<b>あなたのブラウザの中にだけ</b>保存されます。サーバーには一切送信されません。</span></div>
+
+  <div class="navbtns">
+    <button class="btn ghost" data-reset>入力を全部リセット</button>
+    <button class="btn big" data-go="s1">はじめる →</button>
+  </div>`;
+
+SCREENS.s1 = () => `
+  ${header("s1","フォルダを作って、“計画”を出させる","いきなり作らせない。“計画を出させてから”が、今日ずっと使う型です。")}
+
+  <div class="card">
+    <h2>やること</h2>
+    <div class="rows" style="margin-top:6px;">
+      <div class="row"><span class="n">1</span><span class="d">「<span class="mono">dashboard-workshop</span>」フォルダを作る（デスクトップでOK）</span></div>
+      <div class="row"><span class="n">2</span><span class="d"><b>Claude Code Desktop</b>で、そのフォルダを開く</span></div>
+      <div class="row"><span class="n">3</span><span class="d">下の <span class="keyword">①</span> をコピーして、貼って送信——まず“計画”が出てくる</span></div>
+    </div>
+    <div class="note" style="margin-top:12px;"><span class="k">迷ったら</span><span>フォルダの場所はデスクトップでOK。開き方に迷ったら遠慮なく挙手を。</span></div>
+  </div>
+
+  ${pbox("p1","プロンプト ①",{lab:"Step 1 — Plan first"})}
+  ${pasteGuide("<b>Claude Code</b>のチャット欄に貼って送信。<b>まだ実装は始まりません</b>——計画だけが出てくれば正解です。")}
+
+  ${checklist("s1","出てきた“計画”のチェック",[
+    "作るファイル構成・使用ライブラリを確認した",
+    "実装ステップ・実行確認方法を確認した",
+    "「時間が足りない場合の最低完成ライン」を確認した",
+    "まだ実装は始まっていない（計画だけ）"
+  ])}
+  ${navBtns("start","s2")}`;
+
+SCREENS.s2 = () => `
+  ${header("s2","アプリの“土台”を作ってもらう","計画どおり進めてもらいます。エラーが出ても正常運転——“原因の切り分けから”頼むのがコツ。")}
+
+  ${pbox("p2","プロンプト ②",{lab:"Step 2 — Foundation"})}
+  ${pasteGuide("送信すると、プロジェクト作成とライブラリ追加が始まります。<b>途中の確認には「進めてください」でOK</b>（右下「困ったとき」にコピー用があります）。")}
+
+  <div class="card plain">
+    <h2>起動して確認するコマンド</h2>
+    ${cmdBlock("cmdDev","npm run dev")}
+    <p class="sub" style="margin-top:10px;">Claude Codeが起動まで確認してくれることも多いです。URLが表示されたらブラウザで開いてみましょう。</p>
+  </div>
+
+  ${checklist("s2","できたら、ここを確認",[
+    "<span class='mono'>npm run dev</span> がエラーなく起動した",
+    "ブラウザに初期画面が表示された"
+  ])}
+  <div class="note"><span class="k">詰まったら</span><span>エラーが出たら右下「困ったとき」→ <b>🆘 エラー共通</b>へ。Node.jsが無い人は挙手。</span></div>
+  ${navBtns("s1","s3")}`;
+
+SCREENS.s3 = () => `
+  ${header("s3","架空の“売上データ”を作ってもらう","列の意味（日付・カテゴリ・注文数・売上…）を押さえると、後の分析がわかります。")}
+
+  ${pbox("p3","プロンプト ③",{lab:"Step 3 — Sample data"})}
+  ${pasteGuide("生成されたCSVの中身をのぞいて、「データの意味」の説明まで読みましょう。")}
+
+  ${checklist("s3","できたら、ここを確認",[
+    "<span class='mono'>public/data/sample-sales.csv</span> がある",
+    "30行ほどの架空データが入っている",
+    "「データの意味」の説明を読んだ"
+  ])}
+  <div class="note dark"><span class="k">再確認</span><span>実データ・顧客情報は使わない約束でしたね。架空データだから、安心して壊せます。</span></div>
+  ${navBtns("s2","s4")}`;
+
+SCREENS.s4 = () => `
+  ${header("s4","CSVを“読み込める”ようにする","「データが取れる」状態がすべての土台。ここは丁寧に。")}
+
+  ${pbox("p4","プロンプト ④",{lab:"Step 4 — Load data"})}
+  ${pasteGuide("実装後に出てくる「どこで読み込み → 変換 → エラー処理」の説明を読みましょう。")}
+
+  ${checklist("s4","できたら、ここを確認",[
+    "データが読み込めている（画面かConsoleで確認）",
+    "「型定義が何のためか」の説明を読んだ"
+  ])}
+  <div class="note"><span class="k">詰まったら</span><span>読めない時は右下「困ったとき」→「CSVが読めない」の頼み文をコピー。</span></div>
+  ${navBtns("s3","s5")}`;
+
+SCREENS.s5 = () => `
+  ${header("s5","数字を、“判断できるKPI”に変える","ここが“分析”。生データを、意味のある1つの数字へ。")}
+
+  ${pbox("p5","プロンプト ⑤",{lab:"Step 5 — Analyze"})}
+  ${pasteGuide("「何をどう計算しているか」の説明を読んで、出てきた数字が“それっぽいか”眺めましょう。")}
+
+  <div class="card">
+    <h2>出てきた数字をメモ（シェア会と持ち帰りの材料）</h2>
+    <div class="grid2">
+      ${field("s5.kpiSales","売上合計","例：¥2,340,000",{input:true,optional:true})}
+      ${field("s5.kpiOrders","注文数合計","例：312",{input:true,optional:true})}
+    </div>
+    <div class="grid2">
+      ${field("s5.kpiAvg","平均単価","例：¥7,500",{input:true,optional:true})}
+      ${field("s5.kpiSat","平均満足度","例：4.2",{input:true,optional:true})}
+    </div>
+    ${field("s5.ownWords","合格ライン：「平均単価」を自分の言葉で説明すると？","例：売上合計÷注文数合計。1回の注文あたり、いくら使われたか",{rows:2,hint:"これが自分の言葉で言えたら、今日の分析パートは合格です。"})}
+  </div>
+
+  ${checklist("s5","できたら、ここを確認",[
+    "売上合計・注文数合計・平均単価・平均満足度が出た",
+    "明らかにおかしな数字がない"
+  ])}
+  ${navBtns("s4","s6")}`;
+
+SCREENS.s6 = () => `
+  ${header("s6","ダッシュボードの“顔”を作る","「何を見れば判断できるか」——自分の画面に問いかけてみましょう。")}
+
+  ${pbox("p6","プロンプト ⑥",{lab:"Step 6 — Dashboard UI"})}
+  ${pasteGuide("実装が終わったら起動して、カテゴリフィルターを動かしてみましょう。")}
+
+  ${checklist("s6","できたら、ここを確認",[
+    "KPIカードが並んでいる",
+    "グラフと表が表示されている",
+    "カテゴリフィルターで数字が変わる"
+  ])}
+
+  <div class="card plain">
+    ${field("s6.insight","気づいたことメモ（見やすい？ 何を見れば判断できる？）","例：カテゴリ別で見ると、思ったよりグループレッスンの比率が大きい",{rows:2,optional:true,hint:"シェア会の「気づき」の材料になります。"})}
+  </div>
+  <div class="note"><span class="k">詰まったら</span><span>グラフが出ない時は右下「困ったとき」→「グラフが出ない」の頼み文をコピー。</span></div>
+  ${navBtns("s5","s7")}`;
+
+SCREENS.s7 = () => `
+  ${header("s7","総点検して、ビルドを通す","大きな作り直しはしない。“最小修正”で仕上げます。直すのは1〜2個だけ。")}
+
+  ${pbox("p7","プロンプト ⑦",{lab:"Step 7 — Review & build"})}
+  ${pasteGuide("総点検の結果を読んで、気になる所を1〜2個だけ直してもらいましょう。")}
+
+  <div class="card plain">
+    <h2>ビルド確認コマンド</h2>
+    ${cmdBlock("cmdBuild","npm run build")}
+  </div>
+
+  ${checklist("s7","できたら、ここを確認",[
+    "<span class='mono'>npm run build</span> が成功した",
+    "画面が壊れていない"
+  ])}
+
+  <div class="card plain">
+    ${field("s7.fixed","直した所メモ","例：KPIカードの数字の桁区切りを直した",{rows:2,optional:true,hint:"「こう指示したらうまくいった」の材料になります。"})}
+  </div>
+  <div class="note"><span class="k">詰まったら</span><span>エラー全文を右下「困ったとき」→ <b>🆘 エラー共通</b>に貼って切り分け。</span></div>
+  ${navBtns("s6","s8")}`;
+
+SCREENS.s8 = () => `
+  ${header("s8","READMEを書いて、“持ち帰れる形”に","READMEまで書いて、はじめて“持ち帰れる成果物”になります。")}
+
+  ${pbox("p8","プロンプト ⑧",{lab:"Step 8 — README"})}
+  ${pasteGuide("READMEと最終報告を受け取ったら、完成です。")}
+
+  ${checklist("s8","できたら、ここを確認",[
+    "<span class='mono'>npm install → npm run dev</span> の手順が書いてある",
+    "データの場所・画面の見方が書いてある",
+    "“明日の自分”が読んでも分かる"
+  ])}
+  <div class="note dark"><span class="k">時間切れでも</span><span>KPI3枚＋グラフ1つ＋表まで出来ていれば、今日は合格です。</span></div>
+  ${navBtns("s7","goal","完成。シェア会へ →")}`;
+
+SCREENS.goal = () => `
+  <div class="eyebrow">Share & Takeaway</div>
+  <h1>おつかれさまでした。</h1>
+  <p class="sub">あなたのダッシュボードが完成しました。仕上げは「詰まった・気づいた」のシェアと、持ち帰りの一歩です。</p>
+
+  <div class="card">
+    <h2>シェア会 — 1人ひと言でOK（メモしておくと話しやすい）</h2>
+    ${field("goal.share1","1. どこで詰まって、どう乗り越えたか","例：CSVのパスで詰まった→切り分けを頼んだら1分で解決",{rows:2,optional:true})}
+    ${field("goal.share2","2. 「こう指示したら、うまくいった」","例：「まず原因候補を3つ出して」と頼むと迷走しない",{rows:2,optional:true})}
+    ${field("goal.share3","3. やってみて気づいたこと・取れたデータ","例：平均単価が思ったより低い。内訳を見たくなった",{rows:2,optional:true})}
+    ${field("goal.listen","聞く側メモ：持ち帰りたい人の工夫","",{rows:2,optional:true})}
+    <div class="note" style="margin-top:12px;"><span class="k">価値</span><span>この気づきは、ネットにもAIにも載っていない<b>“一次情報”</b>。今日いちばんのお土産です。</span></div>
+  </div>
+
+  <div class="card plain">
+    <h2>72時間チャレンジ — 帰ったら、どれか1つ</h2>
+    <div class="pillrow">
+      ${["見たい数字を3つ決める","手元のCSVで置き換えてみる","今日のプロンプトを自分用に書き換える"].map(o=>`
+        <label class="pill">
+          <input type="checkbox" data-arr="goal.challenge" value="${esc(o)}" ${S.goal.challenge.includes(o)?"checked":""}>
+          <span>${esc(o)}</span>
+        </label>`).join("")}
+    </div>
+    ${ (S.warm.n1||S.warm.n2||S.warm.n3) ? `<div class="note" style="margin-top:14px;"><span class="k">再掲</span><span>ウォーミングアップで挙げた数字：<b>${esc([S.warm.n1,S.warm.n2,S.warm.n3].filter(Boolean).join("、"))}</b>——ここから始めるのが最短です。</span></div>` : "" }
+    ${field("goal.myCols","自分のCSVに置き換えるなら、必要な列は？","例：日付、店舗、メニュー、件数、売上",{rows:2,optional:true})}
+    <div class="grid2">
+      ${field("goal.kpi1","見たいKPI 1","",{input:true,optional:true})}
+      ${field("goal.kpi2","見たいKPI 2","",{input:true,optional:true})}
+    </div>
+    <div class="grid2">
+      ${field("goal.kpi3","見たいKPI 3","",{input:true,optional:true})}
+      ${field("goal.nextStep","具体的な一歩（いつ・何をする？）","例：月曜の朝、先月の売上CSVを書き出して差し替える",{input:true,optional:true})}
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>持ち帰りかた</h2>
+    <div class="rows" style="margin-top:6px;">
+      <div class="row"><span class="n">1</span><span class="d"><span class="mono">dashboard-workshop</span> フォルダが、そのまま成果物。READMEが自宅での再開ガイドです</span></div>
+      <div class="row"><span class="n">2</span><span class="d">自宅では <span class="mono">npm install → npm run dev</span> で再開できます</span></div>
+      <div class="row"><span class="n">3</span><span class="d">下のボタンで、今日の入力・気づき・全プロンプトをテキストで保存</span></div>
+    </div>
+    <div style="margin-top:16px;">
+      <button class="btn dark big" data-download>記録をダウンロード（.txt）</button>
+    </div>
+  </div>
+
+  <p class="sub" style="text-align:center; margin-top:30px;">課題 → AIで解決 → 成果。今日の“仕組みづくり”が、その実践です。</p>
+
+  <div class="navbtns">
+    <button class="btn ghost" data-go="s8">← 前へ</button>
+    <button class="btn ghost" data-reset>リセットして最初から</button>
+  </div>`;
+
+/* =========================================================
+   困ったとき drawer
+========================================================= */
+function drawerHtml(){
+  return `
+  <p class="sub" style="margin-top:0;">よくある「詰まった」はここから復帰できます。エラーは<b>直させる前に、原因の切り分けから</b>。</p>
+
+  <div class="acc open" data-acc>
+    <button class="acc-head"><span class="num">🆘</span> エラーが出た（どのSTEPでも） <span class="arrow">▾</span></button>
+    <div class="acc-body">
+      ${field("sos.errText","出たエラーを貼り付け","ターミナルや画面のエラー文をそのまま貼る（長くてOK）",{rows:4,optional:true,hint:"貼った内容が、下のプロンプトに自動で入ります。"})}
+      ${pbox("perr","🆘 エラー共通",{lab:"Anytime — Error triage"})}
+      <div class="note"><span class="k">型</span><span>原因の説明に納得してから直してもらう。直したら<b>同じ操作をもう一度</b>試す。</span></div>
+      ${field("sos.errCause","（解決したら）原因は何だった？","例：CSVのパスが public/ 起点になっていなかった",{rows:2,optional:true,hint:"シェア会の「詰まった→乗り越えた」の材料になります。"})}
+      ${field("sos.errFix","（解決したら）どう直した？","例：fetchのパスを /data/sample-sales.csv に変更",{rows:2,optional:true})}
+    </div>
+  </div>
+
+  <div class="acc" data-acc>
+    <button class="acc-head"><span class="num gray">確認</span> 「進めていいですか？」と聞かれた <span class="arrow">▾</span></button>
+    <div class="acc-body">
+      <p class="sub" style="margin-top:0;">計画どおりなら、これを返すだけでOKです。</p>
+      ${pbox("pgo","返事",{lab:"Reply"})}
+      <div class="note"><span class="k">注意</span><span>「何を変えるか」だけは目を通してから。想定外のこと（別フォルダの変更など）が書いてあったら止めて質問を。</span></div>
+    </div>
+  </div>
+
+  <div class="acc" data-acc>
+    <button class="acc-head"><span class="num gray">CSV</span> CSVが読めない（STEP4） <span class="arrow">▾</span></button>
+    <div class="acc-body">
+      ${pbox("pcsv","頼み文",{lab:"Step 4 — Fix"})}
+    </div>
+  </div>
+
+  <div class="acc" data-acc>
+    <button class="acc-head"><span class="num gray">グラフ</span> グラフが出ない（STEP6） <span class="arrow">▾</span></button>
+    <div class="acc-body">
+      ${pbox("pgraph","頼み文",{lab:"Step 6 — Fix"})}
+    </div>
+  </div>
+
+  <div class="acc" data-acc>
+    <button class="acc-head"><span class="num gray">Node</span> Node.jsが入っていない <span class="arrow">▾</span></button>
+    <div class="acc-body">
+      <p class="sub" style="margin-top:0;">挙手してください。そのうえで、今日は次のどれかで進めます。</p>
+      <div class="rows">
+        <div class="row"><span class="n">1</span><span class="d">講師デモを見る</span></div>
+        <div class="row"><span class="n">2</span><span class="d">隣の人とペアで進める</span></div>
+        <div class="row"><span class="n">3</span><span class="d">事前作成済みサンプル（完成イメージ）を触る</span></div>
+        <div class="row"><span class="n">4</span><span class="d">後日、自宅で再実行する（nodejs.org の LTS版）</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="acc" data-acc>
+    <button class="acc-head"><span class="num gray">時間</span> 時間が足りない <span class="arrow">▾</span></button>
+    <div class="acc-body">
+      <p class="sub" style="margin-top:0;"><b>KPI3枚＋グラフ1つ＋表</b>まで出来ていれば、今日は合格です。READMEは自宅でもOK。残りは72時間チャレンジへ。</p>
+    </div>
+  </div>`;
+}
+
+/* =========================================================
+   Render & events
+========================================================= */
+const app = document.getElementById("app");
+const stepnav = document.getElementById("stepnav");
+const drawer = document.getElementById("drawer");
+const drawerBody = document.getElementById("drawerBody");
+const overlay = document.getElementById("overlay");
+
+function renderNav(){
+  const cur = stepIndex(S.step);
+  stepnav.innerHTML = STEPS.map((st,i)=>{
+    const done = S.visited[st.key] && i < cur;
+    return `<button class="stepchip ${S.step===st.key?"active":""} ${done?"done":""}" data-go="${st.key}">
+      ${st.n?`<span class="n">${done?"✓":st.n}</span>`:""}<span>${st.label}</span>
+    </button>`;
+  }).join("");
+  const active = stepnav.querySelector(".stepchip.active");
+  if (active){
+    const r = active.getBoundingClientRect(), c = stepnav.getBoundingClientRect();
+    stepnav.scrollLeft += (r.left + r.width/2) - (c.left + c.width/2);
+  }
+}
+
+function render(){
+  S.visited[S.step] = true;
+  save();
+  app.innerHTML = SCREENS[S.step]();
+  renderNav();
+  window.scrollTo(0,0);
+}
+
+function refreshPrompts(){
+  document.querySelectorAll("[data-pre]").forEach(pre=>{
+    pre.innerHTML = segsHtml(P[pre.dataset.pre]());
+  });
+  document.querySelectorAll("[data-note]").forEach(note=>{
+    const hasVar = P[note.dataset.note]().some(s => s.v);
+    note.innerHTML = hasVar ? "<mark>色つき</mark> ＝ あなたの入力が入った部分" : "このままコピーでOK（差し替え不要）";
+  });
+}
+
+function setDeep(path, val){
+  const keys = path.split(".");
+  let o = S;
+  for (let i=0;i<keys.length-1;i++) o = o[keys[i]];
+  o[keys[keys.length-1]] = val;
+}
+
+async function copyRaw(text, btn, doneLabel){
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; }
+  catch(e){
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try { ok = document.execCommand("copy"); } catch(e2){}
+    ta.remove();
+  }
+  if (ok){
+    toast("コピーしました — Claude Codeに貼って送信");
+    if (btn){
+      const orig = btn.innerHTML;
+      btn.classList.add("copied"); btn.textContent = doneLabel || "コピーしました";
+      setTimeout(()=>{ btn.classList.remove("copied"); btn.innerHTML = orig; }, 2200);
+    }
+  } else {
+    toast("コピーできませんでした。手動で選択してください");
+  }
+}
+
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+
+function openDrawer(){ drawer.classList.add("open"); overlay.classList.add("open"); }
+function closeDrawer(){ drawer.classList.remove("open"); overlay.classList.remove("open"); }
+
+/* --- download --- */
+function buildRecord(){
+  const line = "─".repeat(46);
+  const sec = (badge,key) => "\n" + line + "\n" + badge + "\n" + line + "\n" + segsText(P[key]()) + "\n";
+  return `Claude Codeで作る データ分析ダッシュボード実践講座 — 今日の記録
+（このファイルは、あなたのブラウザ内の入力から作成されました）
+
+${line}
+■ 見える化したい数字（ウォーミングアップ）
+${line}
+1. ${S.warm.n1 || "—"}
+2. ${S.warm.n2 || "—"}
+3. ${S.warm.n3 || "—"}
+なぜ見たい：${S.warm.why || "—"}
+
+${line}
+■ 出てきたKPI（STEP5）
+${line}
+売上合計：${S.s5.kpiSales || "—"}
+注文数合計：${S.s5.kpiOrders || "—"}
+平均単価：${S.s5.kpiAvg || "—"}
+平均満足度：${S.s5.kpiSat || "—"}
+平均単価を自分の言葉で：${S.s5.ownWords || "—"}
+
+${line}
+■ 気づき・修正メモ
+${line}
+画面の気づき（STEP6）：${S.s6.insight || "—"}
+直した所（STEP7）：${S.s7.fixed || "—"}
+エラーの原因：${S.sos.errCause || "—"}
+直した方法：${S.sos.errFix || "—"}
+
+${line}
+■ シェア会メモ
+${line}
+1. 詰まった→乗り越えた：${S.goal.share1 || "—"}
+2. こう指示したらうまくいった：${S.goal.share2 || "—"}
+3. 気づき・取れたデータ：${S.goal.share3 || "—"}
+聞く側メモ：${S.goal.listen || "—"}
+
+${line}
+■ 72時間チャレンジ
+${line}
+選んだこと：${S.goal.challenge.length ? S.goal.challenge.join("、") : "—"}
+自分のCSVに必要な列：${S.goal.myCols || "—"}
+見たいKPI：${[S.goal.kpi1,S.goal.kpi2,S.goal.kpi3].filter(Boolean).join("、") || "—"}
+具体的な一歩：${S.goal.nextStep || "—"}
+
+============================================
+■ 今日使ったプロンプト全集（おうちで再利用OK・貼り先はClaude Code）
+============================================
+${sec("① 準備と計画","p1")}${sec("② 土台（React + Vite）","p2")}${sec("③ データ作成（架空CSV）","p3")}${sec("④ 読み込み","p4")}${sec("⑤ 分析（KPI）","p5")}${sec("⑥ 画面・グラフ","p6")}${sec("⑦ 改善・ビルド確認","p7")}${sec("⑧ README","p8")}${sec("🆘 エラー共通","perr")}
+${line}
+持ち帰りメモ
+${line}
+・成果物は dashboard-workshop フォルダごと（READMEが再開ガイド）
+・再開コマンド：npm install → npm run dev
+・本番データを使う前に：個人情報・APIキーを入れない／AIのコードは人間が確認する
+
+課題 → AIで解決 → 成果。今日の“仕組みづくり”が、その実践です。
+`;
+}
+
+function downloadRecord(){
+  const blob = new Blob(["﻿" + buildRecord()], {type:"text/plain;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "ダッシュボード講座_今日の記録.txt";
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  toast("ダウンロードしました");
+}
+
+/* --- event delegation --- */
+document.addEventListener("click", e=>{
+  const go = e.target.closest("[data-go]");
+  if (go){
+    if (go.hasAttribute("data-closedrawer")) closeDrawer();
+    S.step = go.dataset.go; render(); return;
+  }
+  const copy = e.target.closest("[data-copy]");
+  if (copy){ copyRaw(segsText(P[copy.dataset.copy]()), copy); return; }
+
+  const copytext = e.target.closest("[data-copytext]");
+  if (copytext){
+    const el = document.getElementById(copytext.dataset.copytext);
+    if (el) copyRaw(el.textContent, copytext);
+    return;
+  }
+
+  const acc = e.target.closest(".acc-head");
+  if (acc){ acc.closest(".acc").classList.toggle("open"); return; }
+
+  const reset = e.target.closest("[data-reset]");
+  if (reset){
+    if (confirm("入力内容をすべて消して、最初からやり直しますか？")){
+      S = defaultState(); save(); render();
+      drawerBody.innerHTML = drawerHtml();
+      toast("リセットしました");
+    }
+    return;
+  }
+  const dl = e.target.closest("[data-download]");
+  if (dl){ downloadRecord(); return; }
+});
+
+document.addEventListener("input", e=>{
+  const el = e.target;
+  if (el.matches("[data-bind]")){
+    setDeep(el.dataset.bind, el.value); save(); refreshPrompts(); return;
+  }
+  if (el.matches("[data-arr]")){
+    const bind = el.dataset.arr;
+    const boxes = document.querySelectorAll(`[data-arr="${bind}"]`);
+    setDeep(bind, Array.from(boxes).filter(b=>b.checked).map(b=>b.value));
+    save(); return;
+  }
+  if (el.matches("[data-checkgroup]")){
+    const g = el.dataset.checkgroup;
+    S.checks[g] = S.checks[g] || {};
+    S.checks[g][el.dataset.checki] = el.checked;
+    save(); return;
+  }
+});
+
+document.getElementById("sosFab").addEventListener("click", openDrawer);
+document.getElementById("drawerClose").addEventListener("click", closeDrawer);
+overlay.addEventListener("click", closeDrawer);
+document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });
+
+/* init */
+drawerBody.innerHTML = drawerHtml();
+render();
+</script>
+</body>
+</html>
